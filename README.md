@@ -1,50 +1,53 @@
-# cict — Cost-of-goods Inventory Cost Tracker
+# cict - Cost-of-goods Inventory Cost Tracker
 
-A minimal web app for small-batch producers to track **inventory quantities**,
-**per-unit ingredient/material costs**, and **basic sales** — replacing
-QuickBooks Online inventory with something that actually works for a small
-production business.
-
-Built from a qualified lead (`custom-inventory-cost-tracker-for-small-biz`):
-a small-batch bottle producer frustrated with QBO's "horribly shitty" inventory
-tracking. Each bottle has ~$1.28 in tracked ingredients — they need cost-of-goods
-tied to inventory.
+A minimal web app for small-batch producers to track inventory quantities,
+per-unit ingredient/material costs, and basic sales - a cost-of-goods tracker
+built to replace QuickBooks Online inventory for a small production business.
+Built from a qualified lead via the super-simple-software-factory pipeline
+(plan-build-test-commit); the feature spec is
+`specs/cict-build2_inventory-cost-tracker.md`.
 
 ## Stack
 
-- **Go** (net/http, stdlib) — single binary, no framework
-- **htmx** — progressive enhancement (pages work without JS, htmx adds partial
-  swaps for snappy interactions)
-- **SQLite** — embedded, zero-config storage
-- **go:embed** — templates compiled into the binary
+- Go, net/http stdlib only - single static binary, no framework
+- SQLite via modernc.org/sqlite (pure Go, no CGO); db file created on first run
+- htmx progressive enhancement: pages work without JS, htmx swaps partials
+- go:embed: `templates/` is compiled into the binary; no build step
+- Nix flake: `cict` binary + minimal container image, `nix develop` shell
 
-## Features
+## Go module
 
-- **Inventory items** — name, SKU, quantity on hand, selling price, unit
-- **Ingredients per item** — track each material's cost-per-unit and
-  quantity-per-bottle; the app computes cost-per-bottle automatically
-- **Sales** — record sales; inventory auto-decrements
-- **Cost-of-goods summary** — total inventory cost, total value (at selling
-  price), total sales revenue, per-item breakdown
+Module path `cict`, Go 1.26 (go.mod). Only direct dependency:
+modernc.org/sqlite v1.56.0. Run with `go build -o cict .` then `./cict`,
+which serves http://localhost:8080 and creates `cict.db` in the working dir.
 
-## Run
+## Layout
 
-```bash
-go build -o cict .
-./cict   # serves http://localhost:8080
-```
+- `main.go`, `handlers.go`, `store.go`, `templates.go` - app source
+- `templates/` - go:embed HTML templates (list, form, detail, summary pages)
+- `specs/` - feature build spec for the tracker
+- `adws/` - SSSF agent workflows (Python) + sqlite trace db under `adws/adw_data/`
+- `tools/` - lead-gen and prompt A/B utilities
+- `k8s.yaml` - Deployment, NodePort Service, and NFS PVC for cluster deploy
+- `DESIGN.md` - design language (navy brand, semantic components, CSS tokens)
+- `flake.nix`, `justfile`, `.env.sample`, `go.mod`, `go.sum`
 
-SQLite database (`cict.db`) is created in the working directory on first run.
+## Just recipes
 
-## Progressive enhancement
+Run `just` (or `just --list`) to see all. Workflows take a prompt or a path to
+a prompt file; `SSSF_CONFIG` swaps the agent roster config for one run.
 
-Every page renders fully server-side. htmx (`<script src="...htmx.org...">`)
-intercepts form submissions and link clicks to swap partial responses — but if
-JS is disabled, the same forms POST and redirect normally. No build step, no
-client-side bundle.
-
-## Origin
-
-Built by the [super-simple-software-factory](https://github.com/sscoble/super-simple-software-factory)
-from a lead in the lead-gen pipeline. The factory's plan→build→test→commit
-workflow generated the initial implementation from the lead's MVP scope.
+- `default` - list every recipe
+- `demo` - two cheap read-only runs end to end (start here)
+- `prompt "..."` - one agent, one prompt
+- `scout "..."` - read-only recon of the repo
+- `plan "..."` - plan only
+- `plan-build "..."` - planner, builder, commit
+- `sdlc "..."` - plan, build, test, commit
+- `bugfix "..."` - reproduce, diagnose, fix, commit (repro becomes regression test)
+- `simple-sdlc "..."` - full chain plus review and docs
+- `sessions` - last 10 runs from the trace db
+- `phases <adw_id>` - phase status in sequence for a run
+- `tail <adw_id>` - live event tail for a run
+- `procs <adw_id>` - processes still alive for a run, with pids
+- `obs` - boot the trace UI at http://localhost:4601 (needs the SSSF visualizer and bun)
